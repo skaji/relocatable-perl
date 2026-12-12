@@ -123,6 +123,7 @@ sub perl_build {
         run ["tar", $tar_option{$suffix}, "perl-$perl_version.$suffix"], $log;
     }
 
+    my $linux_libs = "-lpthread -ldl -lm -lutil -lc";
     my @Configure = (
         "./Configure",
         "-Dprefix=$prefix",
@@ -139,7 +140,7 @@ sub perl_build {
         push @Configure, "-Ui_xlocale";
 
         # RHEL8, Fedora28, CentOS8 does not have libnsl.so.1 by default; remove -lnsl
-        push @Configure, "-Dlibs=-lpthread -ldl -lm -lcrypt -lutil -lc";
+        push @Configure, "-Dlibs=$linux_libs";
 
         # RHEL9 removes libcrypt.so.1 by default; so we will link libcrypt.a statically
         # manually define d_crypt here
@@ -166,6 +167,10 @@ sub perl_build {
     say "---> building perl $perl_version, see $log for progress";
     run \@Configure, $log;
     my @option = $jobs ? ("--jobs=$jobs") : ();
+    if ($^O eq "linux") {
+        # Link libcrypt into Perl without adding it to the installed Config.
+        push @option, "libs=$linux_libs -l:libcrypt.a";
+    }
     run ["make", @option, "install"], $log;
     chdir $current_dir;
     rmtree $tempdir;
